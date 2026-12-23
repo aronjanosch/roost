@@ -40,6 +40,18 @@ fi
 as_agent() { gosu "$AGENT_USER" env HOME="$AGENT_HOME" "$@"; }
 
 # ---------------------------------------------------------------------------
+# 1b. Make GPU render nodes passed in with --device usable by the agent user.
+# Docker keeps the host's ownership and mode on the container's /dev node
+# (often root:render 0660), and ssh logins reset supplementary groups; chmod
+# the container's own node, the host device is untouched.
+# ---------------------------------------------------------------------------
+for node in /dev/dri/renderD*; do
+  if [ -c "$node" ]; then
+    chmod 0666 "$node" 2>/dev/null || true
+  fi
+done
+
+# ---------------------------------------------------------------------------
 # 2. Seed an empty home from /etc/skel once, and make the standard dirs.
 # ---------------------------------------------------------------------------
 if [ ! -f "$AGENT_HOME/.bashrc" ]; then

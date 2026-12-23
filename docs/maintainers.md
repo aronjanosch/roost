@@ -18,8 +18,10 @@ NAS, Apple-silicon VMs); arm64 runs under QEMU in CI, so a build takes longer.
 ```
 roost/
 ├── bin/roost-migrate    laptop → box: copy config and logins over ssh
+├── bin/roost-gpu        docker host: detect GPU, write GPU_* to .env
 ├── compose.yml          service definition (pulls the published image)
 ├── compose.user.yml     overlay for EXTRA_PACKAGES (apt)
+├── compose.gpu.yml      overlay for GPU render node + userspace drivers
 ├── Dockerfile           base image: Ubuntu 24.04 + mise + Playwright deps
 ├── Dockerfile.user      end-user apt extension layer
 ├── entrypoint.sh        uid/gid remap, home seed, tool bootstrap, sshd

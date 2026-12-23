@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# roost-gpu — configure GPU passthrough for roost on this docker host.
+#
+# Run next to compose.yml. Detects the DRM render node, picks the Mesa/Vulkan
+# and VA-API packages for the host's GPU vendor, and writes GPU_RENDER_NODE
+# and GPU_PACKAGES to .env. Fetches compose.gpu.yml and Dockerfile.user if
+# they are missing. Then recreate with:
+#   docker compose -f compose.yml -f compose.gpu.yml up -d --build
+#
+#   roost-gpu [render-node]
+set -euo pipefail
+
+RAW="${ROOST_RAW:-https://raw.githubusercontent.com/aronjanosch/roost/main}"
+
+if [ -t 1 ]; then D=$'\033[2m'; R=$'\033[0m'; G=$'\033[32m'; Y=$'\033[33m'; else D=; R=; G=; Y=; fi
+ok()   { printf '%s  ok%s %s\n' "$G" "$R" "$*"; }
+warn() { printf '%s  !!%s %s\n' "$Y" "$R" "$*"; }
+die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0;;
+  "") node="";;
+  -*) die "unknown option: $1 (try --help)";;
+  *) node="$1"; shift; [ "$#" = 0 ] || die "unexpected argument: $1";;
+esac
+
+[ -f compose.yml ] || die "run this in the folder with roost's compose.yml"
+
+if [ -z "$node" ]; then
+  nodes=()
+  for candidate in /dev/dri/renderD*; do
+    if [ -c "$candidate" ]; then
+      nodes+=("$candidate")
+    fi
+  done
+  [ "${#nodes[@]}" -gt 0 ] || die "no DRM render node under /dev/dri (enable the iGPU/DRM driver on the host)"
+  node="${nodes[0]}"
+  if [ "${#nodes[@]}" -gt 1 ]; then
+    warn "multiple render nodes (${nodes[*]}); using $node — pass another one if you want a different GPU"
+  fi
+fi
+[ -c "$node" ] || die "not a character device: $node"
+
+for file in Dockerfile.user compose.gpu.yml; do
+  if [ ! -f "$file" ]; then
+    command -v curl >/dev/null 2>&1 || die "$file is missing and curl is not installed"
+    printf '%s  ..%s fetching %s\n' "$D" "$R" "$file"
+    curl -fsSL "$RAW/$file" -o "$file" || die "could not fetch $file from $RAW"
+  fi
+done
+
+vendor_file="/sys/class/drm/$(basename "$node")/device/vendor"
+vendor=""
+if [ -r "$vendor_file" ]; then
+  vendor="$(tr -d '[:space:]' < "$vendor_file" | tr 'A-F' 'a-f')"
+fi
+
+pkgs="libegl1 libegl-mesa0 libgles2 mesa-vulkan-drivers libva2 libva-drm2 vainfo vulkan-tools"
+vendor_name="generic"
+case "$vendor" in
+  0x8086)
+    vendor_name="Intel"
+    # Intel's iHD VA-API driver is amd64-only in Ubuntu 24.04.
+    case "$(uname -m)" in
+      x86_64|amd64) pkgs="$pkgs intel-media-va-driver-non-free";;
+    esac
+    ;;
+  0x1002)
+    vendor_name="AMD"
+    pkgs="$pkgs mesa-va-drivers"
+    ;;
+  0x10de)
+    vendor_name="NVIDIA"
+    warn "NVIDIA needs the NVIDIA container toolkit; this helper only maps the DRM render node"
+    ;;
+esac
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+if [ -f .env ]; then
+  awk '
+    /^# >>> roost-gpu >>>$/ { skip=1; next }
+    /^# <<< roost-gpu <<<$/ { skip=0; next }
+    !skip { print }
+  ' .env > "$tmp"
+fi
+{
+  echo '# >>> roost-gpu >>>'
+  echo "GPU_RENDER_NODE=$node"
+  echo "GPU_PACKAGES=$pkgs"
+  echo '# <<< roost-gpu <<<'
+} >> "$tmp"
+if [ -f .env ]; then
+  cat "$tmp" > .env
+else
+  install -m 0644 "$tmp" .env
+fi
+
+ok "detected $vendor_name GPU at $node"
+ok "wrote GPU_RENDER_NODE and GPU_PACKAGES to .env"
+printf '\nNext:\n  docker compose -f compose.yml -f compose.gpu.yml up -d --build\n'

@@ -74,6 +74,11 @@ For anything the user's projects need (`go`, `node`, `python`, linters, CLIs):
   here. The user adds them to `EXTRA_PACKAGES` in the box's `.env` on the
   docker host and runs
   `docker compose -f compose.yml -f compose.user.yml up -d --build`.
+- **GPU acceleration** (Vulkan/EGL, VA-API) is configured on the docker host
+  with `bin/roost-gpu` and `compose.gpu.yml` from the roost repo (see GPU
+  passthrough in `docs/reference.md`); devices cannot be added from inside.
+  Check with `vulkaninfo --summary` and
+  `vainfo --display drm --device /dev/dri/renderD128`.
 - Update tools with `mise up`, not with a tool's own updater.
 
 ## 6. Devices
