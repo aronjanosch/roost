@@ -55,6 +55,8 @@ on your laptop and in the box (`ssh <box> herdr status`). If they differ, run
 ## Host notes
 
 - **Unraid:** use paths under `/mnt/user/appdata` and uid/gid `99:100`.
+  `/dev/dri/renderD128` is usually world-accessible; GPU passthrough works with
+  `bin/roost-gpu` + `compose.gpu.yml` there as on any Linux docker host.
 - **Ports:** `SSH_PORT` (default 2222) must be free on the docker host and
   reachable from your devices. By default it listens on every host interface
   (LAN, Tailscale, …). `SSH_BIND` limits it to one IP, but the container then
@@ -64,6 +66,41 @@ on your laptop and in the box (`ssh <box> herdr status`). If they differ, run
   and running `docker compose up -d` revokes it. You can also keep keys in
   `<ROOST_SSH>/authorized_keys` on the docker host (root-owned); changes there
   apply without a restart.
+
+## GPU passthrough
+
+The box can use the docker host's Intel or AMD GPU (iGPU or discrete) for
+Vulkan/EGL rendering and compute and for VA-API video encode/decode. NVIDIA
+needs the NVIDIA container toolkit and is not covered by the helper.
+
+On the docker host, next to `compose.yml`:
+
+```bash
+# in a roost checkout use bin/roost-gpu; with the curl install fetch it first:
+curl -fsSLO https://raw.githubusercontent.com/aronjanosch/roost/main/bin/roost-gpu
+chmod +x roost-gpu
+./roost-gpu                        # detects the render node, writes GPU_* to .env
+docker compose -f compose.yml -f compose.gpu.yml up -d --build
+```
+
+`roost-gpu` picks the first DRM render node under `/dev/dri` (pass another
+path as argument to choose a different GPU), selects the Mesa/Vulkan/EGL and
+VA-API packages for its vendor (Intel iHD or AMD Mesa), and fetches
+`compose.gpu.yml` and `Dockerfile.user` if they are not next to `compose.yml`.
+Only the render node is mapped, not `/dev/dri/card0`; the entrypoint makes it
+usable by the `agent` user inside the container. Re-run the same
+`up --build` command after pulling a new base image. Your own `EXTRA_PACKAGES`
+from `.env` are included, so `compose.user.yml` is not needed on top.
+
+Verify inside the box:
+
+```bash
+vulkaninfo --summary | grep -E 'deviceName|driverName'
+vainfo --display drm --device /dev/dri/renderD128
+```
+
+`vulkaninfo` wants a display for presentation; in the headless box use
+`xvfb-run -a vulkaninfo --summary`.
 
 ## Heeler pairing
 

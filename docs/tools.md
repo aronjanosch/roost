@@ -20,6 +20,8 @@ a thin overlay on top of the published image.
 3. **apt** — `EXTRA_PACKAGES` in `.env` + `docker compose -f compose.yml -f compose.user.yml up -d --build`. This builds
    `Dockerfile.user` (`FROM` the published image) as a small overlay, so it only
    re-runs that one layer on top of a new base.
+   GPU drivers and the render node are handled by `bin/roost-gpu` +
+   `compose.gpu.yml`; see [GPU passthrough](reference.md#gpu-passthrough).
 
 ## Updates
 

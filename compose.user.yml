@@ -2,6 +2,8 @@
 #   EXTRA_PACKAGES="ffmpeg libpq-dev" in .env, then
 #   docker compose -f compose.yml -f compose.user.yml up -d --build
 # Re-run the same command after pulling a new base image.
+# For GPU passthrough use compose.gpu.yml instead; it also honours
+# EXTRA_PACKAGES.
 services:
   roost:
     image: roost:custom

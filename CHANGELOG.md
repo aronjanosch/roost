@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- GPU passthrough: `bin/roost-gpu` detects the docker host's Intel/AMD render
+  node and writes `GPU_RENDER_NODE`/`GPU_PACKAGES` to `.env`; `compose.gpu.yml`
+  overlays the render node plus Mesa Vulkan/EGL and VA-API drivers on the
+  published image via `Dockerfile.user`. The entrypoint makes passed render
+  nodes accessible to the agent user.
 - Heeler QR pairing: `HEELER_PAIRING=1` plus `HEELER_ADDRESSES`, then
   `roost-pair` in the box shows a Pairing Code to scan. Off by default; when
   on, `~/.ssh/authorized_keys` grants logins too. The plugin comes from a fork

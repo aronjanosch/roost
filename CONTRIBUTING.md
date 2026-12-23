@@ -14,7 +14,7 @@ compose file. Changes that keep it that way are the easiest to merge.
 ## Local checks
 
 ```bash
-shellcheck entrypoint.sh roost-trust bin/roost-migrate
+shellcheck entrypoint.sh roost-trust bin/roost-migrate bin/roost-gpu
 docker build -t roost:dev .
 ROOST_IMAGE=roost:dev docker compose up -d
 ```

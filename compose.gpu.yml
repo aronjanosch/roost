@@ -1,0 +1,20 @@
+# Overlay: pass the docker host's Intel/AMD GPU into the box and add the
+# userspace drivers (Mesa Vulkan/EGL + VA-API) on top of the published image.
+# Run bin/roost-gpu on the docker host first: it detects the render node and
+# vendor, writes GPU_RENDER_NODE/GPU_PACKAGES to .env and fetches this file and
+# Dockerfile.user if they are missing. Then:
+#   docker compose -f compose.yml -f compose.gpu.yml up -d --build
+# This overlay also honours EXTRA_PACKAGES from .env, so compose.user.yml is
+# not needed on top of it. Re-run the command after pulling a new base image;
+# the home volume stays.
+services:
+  roost:
+    image: roost:custom
+    build:
+      context: .
+      dockerfile: Dockerfile.user
+      args:
+        ROOST_IMAGE: ${ROOST_IMAGE:-ghcr.io/aronjanosch/roost:latest}
+        EXTRA_PACKAGES: "${EXTRA_PACKAGES:-} ${GPU_PACKAGES:-libegl1 libegl-mesa0 libgles2 mesa-vulkan-drivers libva2 libva-drm2 vainfo vulkan-tools}"
+    devices:
+      - ${GPU_RENDER_NODE:-/dev/dri/renderD128}:${GPU_RENDER_NODE:-/dev/dri/renderD128}:rw

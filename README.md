@@ -33,6 +33,8 @@ sessions.
 - **Agents ready on first start:** harnesses, herdr, `gh`/`glab`, headless
   Chromium + Playwright MCP, all via [mise](https://mise.jdx.dev).
 - **Contained:** no sudo, no Docker socket. Agents cannot add logins.
+- **Optional GPU:** `bin/roost-gpu` + `compose.gpu.yml` pass an Intel/AMD GPU
+  into the box ([GPU passthrough](docs/reference.md#gpu-passthrough)).
 - **Persistent:** logins, repos and tools live in one volume and survive
   updates.
 
